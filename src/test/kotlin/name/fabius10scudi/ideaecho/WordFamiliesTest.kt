@@ -93,11 +93,30 @@ class WordFamiliesRulesTest {
     private val lexicon get() = FamiliesFixture.lexicon
 
     @Test
-    fun `lines with fewer than two words, comments and blank lines are skipped`() {
+    fun `comments and blank lines are skipped`() {
         // sedia, sala, mattino, danza, eremo, arco, ragazza, mancare, andare, città, vedere,
-        // scendere: 'solitario' is not one, nor is the exclusion.
+        // scendere; the exclusion is not a family.
         assertEquals(12, families.size)
         assertEquals(1, families.exclusions)
+        assertEquals(emptyList<WordFamilies.LineProblem>(), families.problems)
+    }
+
+    /** The problems that reading [text] gives. */
+    private fun problemsOf(text: String): List<WordFamilies.LineProblem> =
+        WordFamilies.read(text.byteInputStream()).problems
+
+    @Test
+    fun `a family of a single word is reported with its line, and the other lines are used`() {
+        val f = WordFamilies.read("# families\n\nsala saletta\nsolitario   # alone\nmattino mattinata\n".byteInputStream())
+        assertEquals(
+            listOf(WordFamilies.LineProblem(4, "solitario   # alone", WordFamilies.Problem.SINGLE_WORD)),
+            f.problems,
+        )
+        assertEquals(2, f.size)
+        assertTrue(f.related("sala", "saletta", null))
+        assertTrue(f.related("mattino", "mattinata", null))
+        // The same word twice is still one word.
+        assertEquals(WordFamilies.Problem.SINGLE_WORD, problemsOf("sala Sala\n").single().problem)
     }
 
     @Test
@@ -129,10 +148,21 @@ class WordFamiliesRulesTest {
     }
 
     @Test
-    fun `malformed exclusions are skipped`() {
-        val f = WordFamilies.read("! sapere\nsan !\na ! b ! c\n!\n".byteInputStream())
-        assertEquals(0, f.exclusions)
-        assertEquals(0, f.size)
+    fun `malformed exclusions are reported with their lines, and the other lines are used`() {
+        val f = WordFamilies.read("! sapere\nsan !\n!\na ! b ! c\nsan ! sapere\n".byteInputStream())
+        assertEquals(
+            listOf(
+                WordFamilies.Problem.EMPTY_SIDE to 1,
+                WordFamilies.Problem.EMPTY_SIDE to 2,
+                WordFamilies.Problem.EMPTY_SIDE to 3,
+                WordFamilies.Problem.SEVERAL_EXCLUSIONS to 4,
+            ),
+            f.problems.map { it.problem to it.lineNumber },
+        )
+        assertEquals(1, f.exclusions)
+        assertTrue(f.excluded("san", "sapere", null))
+        // A '!' in a comment is not an exclusion.
+        assertEquals(0, WordFamilies.read("sala saletta  # not an exclusion!\n".byteInputStream()).exclusions)
     }
 
     @Test

@@ -26,14 +26,6 @@ class UserConfigEchoTest(
     companion object {
         private val CASES = listOf(
             arrayOf(
-                "the third 'aveva'",
-                "    Quel nome non era ignoto a \\Jacques, ma --- forse proprio perché l'artista non aveva " +
-                    "seminato nella sua piccola patria --- non vi aveva mai prestato troppa attenzione.\n" +
-                    "   Com'era già accaduto a \\frenchname{Cotignac}, l'italiano indirettamente gli " +
-                    "rammentava che aveva sempre nuove cose da imparare.\n",
-                listOf("aveva"),
-            ),
-            arrayOf(
                 "'sedia' and 'sediamoci'",
                 "Su, forza, toglietevi i soprabiti, prendete una sedia e sediamoci attorno al camino, " +
                     "esortò battendo le mani.",

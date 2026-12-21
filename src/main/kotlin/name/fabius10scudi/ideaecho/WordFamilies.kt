@@ -22,9 +22,10 @@ import java.nio.file.Path
  * san ! sapere
  * ```
  *
- * A line without `!` is a family: two or more words separated by blanks. A line with one
- * `!` is an exclusion: the words before it are never echoes of the words after it. A line
- * that is neither (a single word, an empty side, two `!`) is skipped.
+ * A line without `!` is a family: two or more different words separated by blanks. A line
+ * with one `!` is an exclusion: the words before it are never echoes of the words after it.
+ * Any other line that is not blank or a comment (a single word, an empty side, two `!`) is
+ * wrong: it is left out, and listed in [problems]; the other lines are used all the same.
  *
  * A word of the text belongs to a word of the file when it is written there, or when one
  * of its lemmas in the Morph-it! lexicon is: with the lexicon, `sedere` stands for `siede`
@@ -47,6 +48,8 @@ class WordFamilies private constructor(
     val size: Int,
     /** Number of exclusions read. */
     val exclusions: Int,
+    /** The lines left out because they are wrong, in file order; empty when all are right. */
+    val problems: List<LineProblem>,
 ) {
 
     /** True when [w1] and [w2] belong to different entries of one family (see [WordFamilies]). */
@@ -73,6 +76,23 @@ class WordFamilies private constructor(
         return result
     }
 
+    /** What is wrong with a line of the file. */
+    enum class Problem {
+        /** A family of fewer than two different words. */
+        SINGLE_WORD,
+
+        /** An exclusion with no word before or after the `!`. */
+        EMPTY_SIDE,
+
+        /** More than one `!` on a line. */
+        SEVERAL_EXCLUSIONS,
+    }
+
+    /** A line that is neither a family nor an exclusion; [lineNumber] counts from 1. */
+    data class LineProblem(val lineNumber: Int, val line: String, val problem: Problem) {
+        override fun toString() = "line $lineNumber, ${problem.name.lowercase().replace('_', ' ')}: ${line.trim()}"
+    }
+
     companion object {
         private val APOSTROPHES = Regex("['\u2019]")
         private val BLANKS = Regex("\\s+")
@@ -83,10 +103,10 @@ class WordFamilies private constructor(
         private fun words(text: String): List<String> =
             text.trim().split(BLANKS).map(::key).filter { it.isNotEmpty() }.distinct()
 
-        /** Reads a families file. Throws [java.io.IOException] when it cannot be read. */
+        /** Reads a families file. Throws [java.io.IOException] when it cannot be read; wrong lines go to [problems]. */
         fun load(path: Path): WordFamilies = parse(Files.readString(path))
 
-        /** Reads families from a stream, which is not closed. */
+        /** Reads families from a stream, which is not closed; wrong lines go to [problems]. */
         fun read(input: InputStream): WordFamilies = parse(input.readBytes().toString(Charsets.UTF_8))
 
         private fun parse(text: String): WordFamilies {
@@ -95,11 +115,20 @@ class WordFamilies private constructor(
             val sidesByWord = HashMap<String, MutableList<Int>>()
             var families = 0
             var exclusions = 0
-            for (line in text.lineSequence()) {
+            val problems = mutableListOf<LineProblem>()
+            for ((index, line) in text.lineSequence().withIndex()) {
                 val content = line.substringBefore('#')
                 if (EXCLUSION in content) {
                     val sides = content.split(EXCLUSION).map(::words)
-                    if (sides.size != 2 || sides.any { it.isEmpty() }) continue
+                    val problem = when {
+                        sides.size != 2 -> Problem.SEVERAL_EXCLUSIONS
+                        sides.any { it.isEmpty() } -> Problem.EMPTY_SIDE
+                        else -> null
+                    }
+                    if (problem != null) {
+                        problems += LineProblem(index + 1, line, problem)
+                        continue
+                    }
                     sides.forEachIndexed { side, sideWords ->
                         for (word in sideWords) sidesByWord.getOrPut(word) { mutableListOf() } += exclusions * 2 + side
                     }
@@ -107,7 +136,11 @@ class WordFamilies private constructor(
                     continue
                 }
                 val family = words(content)
-                if (family.size < 2) continue
+                if (family.isEmpty()) continue // blank, or only a comment
+                if (family.size < 2) {
+                    problems += LineProblem(index + 1, line, Problem.SINGLE_WORD)
+                    continue
+                }
                 for (word in family) {
                     entriesByWord.getOrPut(word) { mutableListOf() } += familyOfEntry.size
                     familyOfEntry += families
@@ -120,6 +153,7 @@ class WordFamilies private constructor(
                 sidesByWord.mapValues { it.value.toIntArray() },
                 families,
                 exclusions,
+                problems,
             )
         }
     }

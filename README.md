@@ -447,8 +447,10 @@ san ! sapere
   through their lemmas: `san ! sapere` keeps `san` apart from `sapeva` and `sanno`, while
   `sanno` and `sapeva` are still echoes of each other. It wins over a family too.
 - Case and accents written with combining marks do not count; apostrophes are dropped.
-  A line with fewer than two words relates nothing and is skipped, and so is an
-  exclusion with an empty side or more than one `!`.
+- A line with a single word, an exclusion with an empty side and a line with more than
+  one `!` are **errors**. Apply in the preferences stops on them and names the line. A
+  wrong line written while the file is in use is logged in the IDE log; it is left out,
+  and every other line keeps working.
 - A word may appear on several lines; two words still need to share a line.
 - Ignored words, the minimum length and the per-word windows apply as for any other
   echo: a family says which words sound alike, not how far apart they are heard.

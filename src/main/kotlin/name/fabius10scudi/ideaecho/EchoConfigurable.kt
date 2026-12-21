@@ -25,6 +25,7 @@ import com.intellij.util.ui.UIUtil
 import org.jetbrains.annotations.PropertyKey
 import java.awt.Dimension
 import java.awt.FlowLayout
+import java.io.IOException
 import java.nio.file.Files
 import java.nio.file.Paths
 import javax.swing.DefaultListModel
@@ -314,6 +315,7 @@ class EchoConfigurable(private val project: Project) : Configurable {
 
         val lexiconPath = checkedDataFile(lexiconPathField, "message.lexiconNotFound")
         val wordFamiliesPath = checkedDataFile(wordFamiliesPathField, "message.wordFamiliesNotFound")
+        checkWordFamilies(wordFamiliesPath)
         val thesaurusPath = checkedDataFile(thesaurusPathField, "message.thesaurusNotFound")
         val personalThesaurusPath = checkedDataFile(personalThesaurusPathField, "message.thesaurusNotFound")
         // All are read on first use, in the background (see EchoAppSettings).
@@ -394,6 +396,31 @@ class EchoConfigurable(private val project: Project) : Configurable {
     }
 
     /** The trimmed path in [field]: blank, or a readable file (`~` is the home); otherwise Apply fails. */
+    /**
+     * Reads the word families file at [path], already known to be readable, so that a wrong
+     * line stops Apply with its number; blank means none. At run time wrong lines are only
+     * logged, and the others are used.
+     */
+    private fun checkWordFamilies(path: String) {
+        if (path.isEmpty()) return
+        val families = try {
+            WordFamilies.load(Paths.get(HomePaths.expand(path)))
+        } catch (_: IOException) {
+            throw ConfigurationException(EchoBundle.message("message.wordFamiliesNotFound", path))
+        }
+        val first = families.problems.firstOrNull() ?: return
+        val problem = when (first.problem) {
+            WordFamilies.Problem.SINGLE_WORD -> EchoBundle.message("message.wordFamilies.singleWord")
+            WordFamilies.Problem.EMPTY_SIDE -> EchoBundle.message("message.wordFamilies.emptySide")
+            WordFamilies.Problem.SEVERAL_EXCLUSIONS -> EchoBundle.message("message.wordFamilies.severalExclusions")
+        }
+        val others = families.problems.size - 1
+        throw ConfigurationException(
+            EchoBundle.message("message.wordFamiliesInvalid", path, first.lineNumber, problem, first.line.trim()) +
+                (if (others > 0) " " + EchoBundle.message("message.wordFamilies.others", others) else ""),
+        )
+    }
+
     private fun checkedDataFile(
         field: TextFieldWithBrowseButton,
         @PropertyKey(resourceBundle = "messages.EchoBundle") errorKey: String,

@@ -11,7 +11,6 @@ Ragazza RAGAZZINA     # case does not count
 mancare mancanza
 andare andatura
 
-solitario             # a single word relates nothing: skipped
 città cittadino
 vedere vide           # forms of one lemma that begin differently
 scendere scendergli

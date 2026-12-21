@@ -72,8 +72,11 @@ class EchoAppSettings : PersistentStateComponent<EchoAppSettings.State> {
         MorphLexicon.load(path).let { it to it.size }
     }
 
+    // Wrong lines are logged and left out: the others are used (see WordFamilies).
     private val wordFamilies = BackgroundFile("word families", "families") { path ->
-        WordFamilies.load(path).let { it to it.size }
+        WordFamilies.load(path).also { families ->
+            for (problem in families.problems) thisLogger().warn("Idea Echo: word families $path, $problem")
+        }.let { it to it.size }
     }
 
     private val thesaurus = BackgroundFile("thesaurus", "headwords") { path ->
