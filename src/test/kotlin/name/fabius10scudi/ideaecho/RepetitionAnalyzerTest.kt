@@ -14,7 +14,8 @@ import org.junit.runners.Parameterized
  * Grouping uses the default common prefix and a small lexicon in the Morph-it! format, which
  * stands in for the real file the user downloads.
  *
- * A single word (no slash) checks that an identical repetition is detected.
+ * A single word (no slash) checks that an identical repetition is detected. A form with an
+ * elision (`l'aveva`) is checked on the word after the apostrophe, where the analyzer marks it.
  */
 @RunWith(Parameterized::class)
 class RepetitionAnalyzerTest(private val first: String, private val second: String) {
@@ -24,23 +25,39 @@ class RepetitionAnalyzerTest(private val first: String, private val second: Stri
             "acqua/acquatica",
             "altre/altro",
             "andare/andrà",
+            "archi/arcate",
+            "aveva/l'aveva",
             "bella/bellezza",
+            "costruita/costruzione",
+            "danzanti/danze",
             "delicatamente/delicatezza",
             "divenne/divenire",
+            "eremo/eremita",
             "fede/fedele",
             "gentile/gentilissimo",
             "impercettibili/impercettibilmente",
             "insistette/insistenza",
             "intervistarlo/intervista",
             "limiti/limitato",
+            "manca/mancanza",
+            "mattino/mattinata",
             "offriva/offerto",
+            "origine/originale",
             "particolare/particolari",
             "pochi/poco",
             "poco/pochi",
             "procediamo/procedettero",
+            "professione/professionista",
             "qualcosa",
             "quiete/quieto",
+            "ragazzine/ragazze",
             "raggiunsero/raggiungere",
+            "respiro/respirazione",
+            "riproduzione/riprodurre",
+            "sala/saletta",
+            "scendergli/sceso",
+            "secolo/secolare",
+            "sedia/sediamoci",
             "sfrecciò/sfreccianti",
             "stessa/stesse",
             "stringeva/strinse",
@@ -48,6 +65,7 @@ class RepetitionAnalyzerTest(private val first: String, private val second: Stri
             "trascorso/trascorrere",
             "unito/univa",
             "uscisse/uscito",
+            "vedere/vide",
         )
 
         @JvmStatic
@@ -68,11 +86,17 @@ class RepetitionAnalyzerTest(private val first: String, private val second: Stri
         )
     }
 
+    /** Where the analyzer marks [written], found at [from]: after an elision (`l'aveva`), on the word. */
+    private fun markedOffset(text: String, written: String, from: Int): Int {
+        val start = text.indexOf(written, from)
+        return start + written.lastIndexOfAny(charArrayOf('\'', '\u2019')).let { if (it < 0) 0 else it + 1 }
+    }
+
     @Test
     fun `nearby occurrences are reported as echoes`() {
         val text = "Prima $first e poi $second."
-        val firstOffset = text.indexOf(first)
-        val secondOffset = text.indexOf(second, firstOffset + first.length)
+        val firstOffset = markedOffset(text, first, 0)
+        val secondOffset = markedOffset(text, second, text.indexOf(first) + first.length)
 
         val echoes = RepetitionAnalyzer.analyze(text, PARAMS)
         val markedOffsets = echoes.map { it.startOffset }.toSet()

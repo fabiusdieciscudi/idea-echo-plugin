@@ -23,6 +23,8 @@ può	potere	MOD:ind+pres+3+s
 riesco	riuscire	VER:ind+pres+1+s
 riuscire	riuscire	VER:inf+pres
 sapere	sapere	VER:inf+pres
+scendere	scendere	VER:inf+pres
+sceso	scendere	VER:part+past+s+m
 seppe	sapere	VER:ind+past+3+s
 sono	essere	AUX:ind+pres+1+s
 stato	essere	AUX:part+past+s+m
@@ -31,3 +33,5 @@ strinse	stringere	VER:ind+past+3+s
 unito	unire	VER:part+pass+s+m
 unito	unito	ADJ:pos+m+s
 univa	unire	VER:impf+3+s
+vedere	vedere	VER:inf+pres
+vide	vedere	VER:ind+past+3+s
