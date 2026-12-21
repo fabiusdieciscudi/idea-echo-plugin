@@ -95,15 +95,18 @@ holds:
    are not grouped. Accents and mobile diphthongs do not count (`può` / `potere`,
    `muore` / `morire` are grouped), and *dovere* and *sapere* are exceptions
    (`devo` / `dovere`, `seppe` / `sapere`). This check applies to this rule only.
-   A few readings of the lexicon are ignored because the form almost never has them in
-   prose: `san` is not taken as a form of *sapere* (it is the short form of *santo*, as in
-   *San Pietro*, far more often than of *sanno*).
+   A reading that a form almost never has in prose can be turned off with an exclusion
+   in the [word families](#word-families) file: `san ! sapere`.
 3. **Common beginning.** They share at least the configured number of leading letters
    (4 by default). This catches derived words: `bella` / `bellezza`, `fede` / `fedele`,
    `gentile` / `gentilissimo`.
 4. **Same family.** A file of [word families](#word-families), if configured, puts
    them on the same line: `sedia` / `sedere`, `sala` / `saletta`. This catches words that
    no rule on letters can relate without also relating unrelated ones.
+
+The same file can hold **exclusions**, which win over all four rules: with `san ! sapere`
+the name of a saint is no echo of `sapeva`, although the lexicon lists `san` as a form of
+*sapere*. Identical words are always echoes.
 
 The rules are not transitive: `poco` matches `pochi` through the lexicon and `pochi`
 matches `pochissimi` through the beginning, but `poco` and `pochissimi` do not match
@@ -419,13 +422,18 @@ A **word families** file, written by you and set in the preferences, lists them;
 bundled with the plugin.
 
 It is plain UTF-8 text, one family per line, the words separated by blanks; `#` starts a
-comment, to the end of the line:
+comment, to the end of the line. A line with a `!` is an **exclusion**: the words before
+it are never echoes of the words after it, whatever rule relates them.
 
 ```
 # sedia, siede, seduto…
 sedia sedere
 sala saletta salone
 mattino mattinata
+vedere vide         # forms of one lemma that the lexicon rule keeps apart
+
+# 'san' is 'santo' far more often than 'sanno'.
+san ! sapere
 ```
 
 - A word of the text belongs to a family when it is written there or, with the
@@ -435,8 +443,12 @@ mattino mattinata
 - Two words are echoes when they belong to **two different words** of one line. The
   forms of a single word are left to the lexicon rule, which keeps apart forms that begin
   differently: with `andare andatura`, `vado` is an echo of `andatura`, not of `andare`.
+- An exclusion applies to the words of its two sides in the same way, as written or
+  through their lemmas: `san ! sapere` keeps `san` apart from `sapeva` and `sanno`, while
+  `sanno` and `sapeva` are still echoes of each other. It wins over a family too.
 - Case and accents written with combining marks do not count; apostrophes are dropped.
-  A line with fewer than two words relates nothing and is skipped.
+  A line with fewer than two words relates nothing and is skipped, and so is an
+  exclusion with an empty side or more than one `!`.
 - A word may appear on several lines; two words still need to share a line.
 - Ignored words, the minimum length and the per-word windows apply as for any other
   echo: a family says which words sound alike, not how far apart they are heard.

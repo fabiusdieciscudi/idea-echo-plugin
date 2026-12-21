@@ -1,6 +1,8 @@
 abbiamo	avere	AUX:ind+pres+1+p
 andare	andare	VER:inf
 andrà	andare	VER:ind+fut+3+s
+arcate	arcata	NOUN-F:p
+archi	arco	NOUN-M:p
 avendo	avere	AUX:ger+pres
 bella	bello	ADJ:pos+f+s
 constatare	constatare	VER:inf+pres

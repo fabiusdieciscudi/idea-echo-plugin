@@ -28,7 +28,7 @@ data class Echo(
  * number of leading letters two words must share to be grouped even when their stems
  * differ; 0 turns the rule off. [lexicon], when present, groups forms that have a
  * lemma in common. [wordFamilies], when present, groups the words of a family written
- * by the user (see [WordFamilies]).
+ * by the user, and keeps apart the words of an exclusion (see [WordFamilies]).
  *
  * [wordWindowSize] overrides [windowSize] for single words: each rule is a regular
  * expression matched against the whole word, as in [ignoredWords], with its own
@@ -267,6 +267,8 @@ object RepetitionAnalyzer {
     fun wordsMatch(w1: String, w2: String, params: AnalyzerParams): Boolean {
         if (w1 == w2) return true
         if (w1.startsWith('\\') || w2.startsWith('\\')) return false // commands: exact only
+        // An exclusion of the user's file wins over every rule below (see WordFamilies).
+        if (params.wordFamilies?.excluded(w1, w2, params.lexicon) == true) return false
         if (params.useStemmer && stem(w1) == stem(w2)) return true
         if (lexiconMatch(w1, w2, params.lexicon)) return true
         if (params.wordFamilies?.related(w1, w2, params.lexicon) == true) return true

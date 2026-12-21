@@ -9,11 +9,7 @@ import org.junit.runners.Parameterized
 
 /** The families file of the tests, and a small lexicon in the Morph-it! format for their forms. */
 private object FamiliesFixture {
-    val families: WordFamilies by lazy {
-        val stream = FamiliesFixture::class.java.getResourceAsStream("word-families-sample.txt")
-            ?: error("word-families-sample.txt not found in the test resources")
-        stream.use { WordFamilies.read(it) }
-    }
+    val families: WordFamilies get() = SampleFamilies.families
 
     val lexicon: MorphLexicon by lazy {
         val entries = """
@@ -30,6 +26,9 @@ private object FamiliesFixture {
             manca	mancare	VER:ind+pres+3+s
             vado	andare	VER:ind+pres+1+s
             andare	andare	VER:inf+pres
+            san	sapere	VER:ind+pres+3+p
+            sanno	sapere	VER:ind+pres+3+p
+            sapeva	sapere	VER:impf+3+s
         """.trimIndent()
         MorphLexicon.read(entries.byteInputStream())
     }
@@ -95,8 +94,45 @@ class WordFamiliesRulesTest {
 
     @Test
     fun `lines with fewer than two words, comments and blank lines are skipped`() {
-        // sedia, sala, mattino, danza, eremo, arco, ragazza, mancare, andare, città: 'solitario' is not one.
-        assertEquals(10, families.size)
+        // sedia, sala, mattino, danza, eremo, arco, ragazza, mancare, andare, città, vedere,
+        // scendere: 'solitario' is not one, nor is the exclusion.
+        assertEquals(12, families.size)
+        assertEquals(1, families.exclusions)
+    }
+
+    @Test
+    fun `an exclusion keeps apart what the lexicon relates`() {
+        val withFamilies = FamiliesFixture.params()
+        val without = withFamilies.copy(wordFamilies = null)
+        // 'san' is a form of 'sapere' in the lexicon, and begins like 'sapeva' and 'sanno'.
+        assertTrue(RepetitionAnalyzer.wordsMatch("san", "sapeva", without))
+        assertFalse(RepetitionAnalyzer.wordsMatch("san", "sapeva", withFamilies))
+        assertFalse(RepetitionAnalyzer.wordsMatch("sanno", "san", withFamilies))
+        // The other forms of sapere are untouched, and 'san' is still an echo of itself.
+        assertTrue(RepetitionAnalyzer.wordsMatch("sanno", "sapeva", withFamilies))
+        assertTrue(RepetitionAnalyzer.wordsMatch("san", "san", withFamilies))
+    }
+
+    @Test
+    fun `san is no echo of sapere in the text`() {
+        val echoes = RepetitionAnalyzer.analyze("Davanti a San Pietro non sapeva che dire.", FamiliesFixture.params())
+        assertEquals(emptyList<String>(), echoes.map { it.word })
+    }
+
+    @Test
+    fun `an exclusion wins over a family`() {
+        val f = WordFamilies.read("sala saletta\nsala ! saletta\n".byteInputStream())
+        assertTrue(f.related("sala", "saletta", null))
+        assertTrue(f.excluded("saletta", "sala", null))
+        val params = FamiliesFixture.params(lexicon = null).copy(wordFamilies = f)
+        assertFalse(RepetitionAnalyzer.wordsMatch("sala", "saletta", params))
+    }
+
+    @Test
+    fun `malformed exclusions are skipped`() {
+        val f = WordFamilies.read("! sapere\nsan !\na ! b ! c\n!\n".byteInputStream())
+        assertEquals(0, f.exclusions)
+        assertEquals(0, f.size)
     }
 
     @Test

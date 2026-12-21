@@ -1,7 +1,7 @@
 # Word families for the tests, in the format of the file set in the preferences.
-# One family per line; '#' starts a comment.
+# One family per line; '#' starts a comment; 'left ! right' is an exclusion.
 
-sedia sedere          # sedia, siede, seduto…
+sedia sedere sediamoci  # sedia, siede, seduto…; 'sediamoci' written, for tests without a lexicon
 sala saletta salone
 mattino mattinata
 danza danzare
@@ -13,3 +13,8 @@ andare andatura
 
 solitario             # a single word relates nothing: skipped
 città cittadino
+vedere vide           # forms of one lemma that begin differently
+scendere scendergli
+
+# 'san' is 'santo' far more often than 'sanno'.
+san ! sapere

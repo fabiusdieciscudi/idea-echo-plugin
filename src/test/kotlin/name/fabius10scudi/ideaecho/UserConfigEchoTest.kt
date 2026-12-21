@@ -12,7 +12,9 @@ import org.junit.runners.Parameterized
  *
  * Unlike [RepetitionAnalyzerTest], the filters are not neutral: the minimum length, the
  * ignored words and the per-word windows all apply, and the stemmer and the common-prefix
- * rule are off, so only identical words (and the lexicon, here none) are grouped.
+ * rule are off, so only identical words, the lexicon (here none) and the word families are
+ * grouped. The families file of the tests stands in for the author's, which is not in the
+ * YAML file but in the IDE preferences.
  */
 @RunWith(Parameterized::class)
 class UserConfigEchoTest(
@@ -84,6 +86,7 @@ class UserConfigEchoTest(
                 "dal", "una", "uno",
             ),
             textArgument = mapOf("chapterwithsummary" to 3),
+            wordFamilies = SampleFamilies.families,
         )
     }
 

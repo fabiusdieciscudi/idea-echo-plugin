@@ -6,56 +6,82 @@ import java.nio.file.Path
 
 /**
  * Families of words that the author hears as echoes of each other although no rule can
- * relate them: `sedia` / `sedere`, `sala` / `saletta`, `mattino` / `mattinata`.
+ * relate them: `sedia` / `sedere`, `sala` / `saletta`, `mattino` / `mattinata`; and
+ * exclusions, words that a rule relates but that are never heard as echoes of each other:
+ * `san` / `sapere`.
  *
  * The file is plain UTF-8 text, written by the user and set in the preferences; none is
- * bundled. Each line is a family: two or more words separated by blanks. `#` starts a
- * comment, to the end of the line. Case and decomposed accents do not count, and an
- * apostrophe is dropped (the analyzer splits words on it). A line with fewer than two
- * different words relates nothing and is skipped.
+ * bundled. `#` starts a comment, to the end of the line. Case and decomposed accents do
+ * not count, and an apostrophe is dropped (the analyzer splits words on it).
  *
  * ```
- * # sedia, sediamoci, seduto…
+ * # sedia, siede, seduto…
  * sedia sedere
  * sala saletta salone
+ * # 'san' is 'santo' far more often than 'sanno'.
+ * san ! sapere
  * ```
  *
- * A word of the text belongs to an entry of a family when it is written there, or when
- * one of its lemmas in the Morph-it! lexicon is: with the lexicon, `sedere` stands for
- * `sediamoci` and `seduto` too. Two words are related when they belong to two different
- * entries of the same family. Forms of a single entry are left to the lexicon rule,
- * which keeps apart forms that begin differently (`vado` / `andare`).
+ * A line without `!` is a family: two or more words separated by blanks. A line with one
+ * `!` is an exclusion: the words before it are never echoes of the words after it. A line
+ * that is neither (a single word, an empty side, two `!`) is skipped.
+ *
+ * A word of the text belongs to a word of the file when it is written there, or when one
+ * of its lemmas in the Morph-it! lexicon is: with the lexicon, `sedere` stands for `siede`
+ * and `seduto` too, and `sapere` for `sapeva` and `sanno`.
+ *
+ * Two words are related when they belong to two different words of one family. Forms of a
+ * single word are left to the lexicon rule, which keeps apart forms that begin
+ * differently (`vado` / `andare`). Two words are excluded when they belong to the two
+ * sides of one exclusion; an exclusion wins over every rule, families included, but not
+ * over identity: `San` is still an echo of `san`.
  */
 class WordFamilies private constructor(
     /** For each written word, the entries it is: indexes into [familyOfEntry]. */
     private val entriesByWord: Map<String, IntArray>,
     /** The family of each entry. */
     private val familyOfEntry: IntArray,
+    /** For each written word, the sides of exclusions it is on: exclusion index × 2, + 1 after the `!`. */
+    private val sidesByWord: Map<String, IntArray>,
     /** Number of families read. */
     val size: Int,
+    /** Number of exclusions read. */
+    val exclusions: Int,
 ) {
 
     /** True when [w1] and [w2] belong to different entries of one family (see [WordFamilies]). */
     fun related(w1: String, w2: String, lexicon: MorphLexicon?): Boolean {
-        val e1 = entriesOf(w1, lexicon)
+        val e1 = lookup(entriesByWord, w1, lexicon)
         if (e1.isEmpty()) return false
-        val e2 = entriesOf(w2, lexicon)
+        val e2 = lookup(entriesByWord, w2, lexicon)
         return e1.any { a -> e2.any { b -> a != b && familyOfEntry[a] == familyOfEntry[b] } }
     }
 
-    /** The entries [word] belongs to, as written or through its lemmas. */
-    private fun entriesOf(word: String, lexicon: MorphLexicon?): Set<Int> {
+    /** True when [w1] and [w2] belong to the two sides of one exclusion (see [WordFamilies]). */
+    fun excluded(w1: String, w2: String, lexicon: MorphLexicon?): Boolean {
+        val s1 = lookup(sidesByWord, w1, lexicon)
+        if (s1.isEmpty()) return false
+        val s2 = lookup(sidesByWord, w2, lexicon)
+        return s1.any { (it xor 1) in s2 } // the same exclusion, the other side
+    }
+
+    /** What [word] is in [map], as written or through its lemmas. */
+    private fun lookup(map: Map<String, IntArray>, word: String, lexicon: MorphLexicon?): Set<Int> {
         val result = mutableSetOf<Int>()
-        entriesByWord[key(word)]?.let { result += it.asList() }
-        lexicon?.lemmasOf(word)?.forEach { lemma -> entriesByWord[key(lemma)]?.let { result += it.asList() } }
+        map[key(word)]?.let { result += it.asList() }
+        lexicon?.lemmasOf(word)?.forEach { lemma -> map[key(lemma)]?.let { result += it.asList() } }
         return result
     }
 
     companion object {
         private val APOSTROPHES = Regex("['\u2019]")
         private val BLANKS = Regex("\\s+")
+        private const val EXCLUSION = '!'
 
         private fun key(word: String): String = word.lowercase().composed().replace(APOSTROPHES, "")
+
+        private fun words(text: String): List<String> =
+            text.trim().split(BLANKS).map(::key).filter { it.isNotEmpty() }.distinct()
 
         /** Reads a families file. Throws [java.io.IOException] when it cannot be read. */
         fun load(path: Path): WordFamilies = parse(Files.readString(path))
@@ -66,12 +92,23 @@ class WordFamilies private constructor(
         private fun parse(text: String): WordFamilies {
             val entriesByWord = HashMap<String, MutableList<Int>>()
             val familyOfEntry = ArrayList<Int>()
+            val sidesByWord = HashMap<String, MutableList<Int>>()
             var families = 0
+            var exclusions = 0
             for (line in text.lineSequence()) {
-                val words = line.substringBefore('#').trim().split(BLANKS)
-                    .map(::key).filter { it.isNotEmpty() }.distinct()
-                if (words.size < 2) continue
-                for (word in words) {
+                val content = line.substringBefore('#')
+                if (EXCLUSION in content) {
+                    val sides = content.split(EXCLUSION).map(::words)
+                    if (sides.size != 2 || sides.any { it.isEmpty() }) continue
+                    sides.forEachIndexed { side, sideWords ->
+                        for (word in sideWords) sidesByWord.getOrPut(word) { mutableListOf() } += exclusions * 2 + side
+                    }
+                    exclusions++
+                    continue
+                }
+                val family = words(content)
+                if (family.size < 2) continue
+                for (word in family) {
                     entriesByWord.getOrPut(word) { mutableListOf() } += familyOfEntry.size
                     familyOfEntry += families
                 }
@@ -80,7 +117,9 @@ class WordFamilies private constructor(
             return WordFamilies(
                 entriesByWord.mapValues { it.value.toIntArray() },
                 familyOfEntry.toIntArray(),
+                sidesByWord.mapValues { it.value.toIntArray() },
                 families,
+                exclusions,
             )
         }
     }

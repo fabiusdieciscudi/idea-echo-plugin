@@ -11,8 +11,9 @@ import org.junit.runners.Parameterized
  * Each case puts the two words in a single short sentence and checks that both occurrences are
  * marked. The filters are neutral (no ignored words, no ignored commands, minimum length 2), so a
  * failure here means the grouping itself misses the pair, not a filter configured by the user.
- * Grouping uses the default common prefix and a small lexicon in the Morph-it! format, which
- * stands in for the real file the user downloads.
+ * Grouping uses the default common prefix, a small lexicon in the Morph-it! format, which
+ * stands in for the real file the user downloads, and a small word families file, which
+ * stands in for the user's own: some pairs (`sala` / `saletta`) are related by it alone.
  *
  * A single word (no slash) checks that an identical repetition is detected. A form with an
  * elision (`l'aveva`) is checked on the word after the apostrophe, where the analyzer marks it.
@@ -83,6 +84,7 @@ class RepetitionAnalyzerTest(private val first: String, private val second: Stri
             textArgument = emptyMap(),
             minCommonPrefix = 4,
             lexicon = SampleLexicon.lexicon,
+            wordFamilies = SampleFamilies.families,
         )
     }
 
