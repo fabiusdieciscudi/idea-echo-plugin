@@ -32,6 +32,9 @@ data class Echo(
  * [wordWindowSize] overrides [windowSize] for single words: each rule is a regular
  * expression matched against the whole word, as in [ignoredWords], with its own
  * window; the first rule that matches wins. See [pairWindow] for how it applies.
+ * A word with a rule is analysed even when shorter than [minWordLength] (`ma`).
+ * Apostrophes in a rule are dropped, since the analyser splits words on them:
+ * the rule `po'` matches the `po` that the text `po'` yields.
  */
 data class AnalyzerParams(
     val minWordLength: Int,
@@ -46,7 +49,8 @@ data class AnalyzerParams(
 ) {
     private val windowRules: List<Pair<Regex, Int>> =
         wordWindowSize.mapNotNull { (pattern, size) ->
-            runCatching { Regex(pattern, RegexOption.IGNORE_CASE) }.getOrNull()?.let { it to size }
+            runCatching { Regex(pattern.replace(APOSTROPHES, ""), RegexOption.IGNORE_CASE) }
+                .getOrNull()?.let { it to size }
         }
 
     // A rule is looked up once per word, not once per pair.
@@ -82,6 +86,7 @@ data class AnalyzerParams(
 
     private companion object {
         private const val NO_RULE = -1
+        private val APOSTROPHES = Regex("['\u2019]")
         private val REGEX_META: Set<Char> = "\\[]{}()*+?.^\$|".toSet()
         private fun String.hasRegexMeta(): Boolean = any { it in REGEX_META }
     }
@@ -155,8 +160,10 @@ object RepetitionAnalyzer {
                 // Commands stay literal (backslash + original case); words are lowercased and composed.
                 val word = if (isCommand) raw else raw.lowercase().composed()
 
-                if (!isCommand &&
-                    (word.length < params.minWordLength || params.isIgnored(word))
+                // A word with its own window is wanted even when it is short (`ma`, `po'`).
+                if (!isCommand && (
+                        (word.length < params.minWordLength && params.windowOverride(word) == null) ||
+                            params.isIgnored(word))
                 ) continue
 
                 val current = Occurrence(

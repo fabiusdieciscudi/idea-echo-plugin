@@ -95,6 +95,29 @@ class WordWindowTest {
     }
 
     @Test
+    fun `a word with a rule is analysed even when shorter than the minimum length`() {
+        val p = params(10, "ma" to 20).copy(minWordLength = 3)
+        assertEquals(listOf("ma", "ma"), echoedWords(twoOccurrences("ma", 15), p))
+        // Other short words are still left out.
+        assertEquals(emptyList<String>(), echoedWords(twoOccurrences("se", 3), p))
+    }
+
+    @Test
+    fun `an apostrophe in a rule matches the truncated word`() {
+        val p = params(10, "po'" to 20).copy(minWordLength = 3)
+        assertEquals(20, p.windowOverride("po"))
+        assertEquals(listOf("po", "po"), echoedWords("Un po' di sale, un po\u2019 di pepe.", p))
+        val typographic = params(10, "po\u2019" to 20).copy(minWordLength = 3)
+        assertEquals(20, typographic.windowOverride("po"))
+    }
+
+    @Test
+    fun `an ignored word stays ignored even with a rule`() {
+        val p = params(10, "ma" to 20).copy(minWordLength = 3, ignoredWords = setOf("ma"))
+        assertEquals(emptyList<String>(), echoedWords(twoOccurrences("ma", 5), p))
+    }
+
+    @Test
     fun `other words keep the global window when a rule enlarges the memory`() {
         // The analyzer remembers 50 words for "sguardo", but "casa" still stops at 10.
         val p = params(10, "sguardo" to 50)

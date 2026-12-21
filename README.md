@@ -73,7 +73,9 @@ Three filters run before a word enters the window:
 
 1. **LaTeX pre-processing.** Comments and command wrappers are blanked out so that
    only real prose is analyzed (see [LaTeX handling](#latex-handling)).
-2. **Minimum length.** Words shorter than the configured minimum are skipped.
+2. **Minimum length.** Words shorter than the configured minimum are skipped, unless
+   they have their own [per-word window](#settings): a rule for `ma` makes it count even
+   with a minimum of 3.
 3. **Ignored words.** A list of function words (articles, prepositions, auxiliary
    verbs) is excluded. Each entry is a regular expression.
 
@@ -226,7 +228,11 @@ lexicon and thesaurus paths. The page is divided into sections: *Configuration f
 window, from 1 to 1000 words. Each word is a **regular expression matched against the
 whole word**, as in the ignored words, so `sguard[oi]` covers *sguardo* and *sguardi*.
 The order matters: the first row that matches wins, and the arrow buttons move a row.
-Apply rejects an invalid expression, a word given twice, or a window out of range. The
+A word with a row here is analysed even when shorter than the minimum length, so short
+words such as `ma` or `po'` can be watched without lowering the minimum for all; an
+ignored word stays ignored. Since an apostrophe separates words (`l'aereo` is `l` and
+`aereo`), apostrophes in a row are dropped: `po'` matches the `po` of *un po'*, and it is
+`po` that appears in the table. Apply rejects an invalid expression, a word given twice, or a window out of range. The
 colour fade of an echo is relative to the window that applies to it, so an echo of
 `sguardo` 300 words apart with a window of 400 is faint, not off the scale.
 
