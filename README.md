@@ -281,9 +281,13 @@ by the *Local thesaurus* source of the tool window (see
 
 Unlike everything else on this page, these paths are **shared by all projects**, and they
 are never written to the YAML file. A path inside the home directory is stored with `~`
-for the home (`~/Dictionaries/morph-it.txt`), also when the file chooser gives it with the
-links of the home resolved: the setting then keeps working if the home moves. It can be
-typed that way too.
+for the home (`~/Dictionaries/morph-it.txt`): the setting then keeps working if the home
+moves. It can be typed that way too. The file chooser gives the chosen file with its links
+resolved; it is brought back under `~` through the home itself, the links directly in the
+home (`~/Dictionaries` leading to another disk), and the links along the path that was in
+the field before. A link deeper in the home that the earlier path does not cross cannot be
+seen: type that path by hand. A path, here or for the configuration file, is shown in red
+while no file exists there.
 
 The defaults for ignored commands and ignored words live in
 `src/main/resources/messages/EchoBundle.properties`, which means they follow the

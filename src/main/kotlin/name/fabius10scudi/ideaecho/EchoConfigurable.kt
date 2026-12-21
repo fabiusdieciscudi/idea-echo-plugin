@@ -1,12 +1,16 @@
 package name.fabius10scudi.ideaecho
 
+import com.intellij.openapi.fileChooser.FileChooserDescriptor
 import com.intellij.openapi.fileChooser.FileChooserDescriptorFactory
 import com.intellij.openapi.options.Configurable
 import com.intellij.openapi.options.ConfigurationException
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.project.guessProjectDir
 import com.intellij.openapi.ui.Messages
+import com.intellij.openapi.ui.TextBrowseFolderListener
 import com.intellij.openapi.ui.TextFieldWithBrowseButton
+import com.intellij.openapi.vfs.VirtualFile
+import com.intellij.ui.DocumentAdapter
 import com.intellij.ui.TitledSeparator
 import com.intellij.ui.ToolbarDecorator
 import com.intellij.ui.components.JBCheckBox
@@ -16,6 +20,8 @@ import com.intellij.ui.components.JBTextArea
 import com.intellij.ui.table.JBTable
 import com.intellij.util.ui.FormBuilder
 import com.intellij.util.ui.JBUI
+import com.intellij.util.ui.NamedColorUtil
+import com.intellij.util.ui.UIUtil
 import org.jetbrains.annotations.PropertyKey
 import java.awt.Dimension
 import java.awt.FlowLayout
@@ -29,6 +35,7 @@ import javax.swing.JPanel
 import javax.swing.JSpinner
 import javax.swing.ListSelectionModel
 import javax.swing.SpinnerNumberModel
+import javax.swing.event.DocumentEvent
 import javax.swing.table.DefaultTableModel
 
 /** Settings page: Settings | Tools | Idea Echo. */
@@ -114,18 +121,21 @@ class EchoConfigurable(private val project: Project) : Configurable {
             title = EchoBundle.message("settings.external.chooserTitle")
             project.guessProjectDir()?.let { setRoots(it) }
         }
-        externalPathField.addBrowseFolderListener(null, null, project, descriptor)
+        externalPathField.browseWithHome(descriptor)
 
         // The lexicon is a downloaded file, usually outside the project: no root restriction.
         val lexiconDescriptor = FileChooserDescriptorFactory.createSingleFileNoJarsDescriptor().apply {
             title = EchoBundle.message("settings.lexicon.chooserTitle")
         }
-        lexiconPathField.addBrowseFolderListener(null, null, project, lexiconDescriptor)
+        lexiconPathField.browseWithHome(lexiconDescriptor)
         val thesaurusDescriptor = FileChooserDescriptorFactory.createSingleFileNoJarsDescriptor().apply {
             title = EchoBundle.message("settings.thesaurus.chooserTitle")
         }
-        thesaurusPathField.addBrowseFolderListener(null, null, project, thesaurusDescriptor)
-        personalThesaurusPathField.addBrowseFolderListener(null, null, project, thesaurusDescriptor)
+        thesaurusPathField.browseWithHome(thesaurusDescriptor)
+        personalThesaurusPathField.browseWithHome(thesaurusDescriptor)
+        for (field in listOf(externalPathField, lexiconPathField, thesaurusPathField, personalThesaurusPathField)) {
+            field.redWhenMissing()
+        }
 
         externalCheck.addActionListener { updateEnablement() }
 
@@ -247,6 +257,7 @@ class EchoConfigurable(private val project: Project) : Configurable {
             return
         }
         if (EchoExternalConfig.save(path, formData())) {
+            missingFileChecks.forEach { it() }   // the file exists now
             Messages.showInfoMessage(
                 project,
                 EchoBundle.message("message.written", path),
@@ -325,6 +336,46 @@ class EchoConfigurable(private val project: Project) : Configurable {
         settings.invalidateCache()
         updateEnablement()
         EchoSettingsNotifier.settingsChanged(project)
+    }
+
+    /**
+     * A browse button that understands `~`: the chooser opens where a `~/…` path points, and
+     * the chosen file, which the chooser gives with its links resolved, is written back under
+     * `~` when it can be (see HomePaths), using the path that was in the field as a hint.
+     */
+    /**
+     * Shows the path in red while it names no existing file (`~` is the home), as it is typed,
+     * chosen or reset; an empty field is not an error. The configuration file is red too until
+     * Apply creates it.
+     */
+    private fun TextFieldWithBrowseButton.redWhenMissing() {
+        val field = this
+        fun update() {
+            val text = field.text.trim()
+            val missing = text.isNotEmpty() &&
+                runCatching { !Files.isRegularFile(Paths.get(HomePaths.expand(text))) }.getOrDefault(true)
+            // The colours are read each time, so that a change of theme is followed.
+            field.textField.foreground =
+                if (missing) NamedColorUtil.getErrorForeground() else UIUtil.getTextFieldForeground()
+        }
+        addDocumentListener(object : DocumentAdapter() {
+            override fun textChanged(e: DocumentEvent) = update()
+        })
+        missingFileChecks += ::update
+        update()
+    }
+
+    /** One per path field: recolours it after a file was written while its text stayed the same. */
+    private val missingFileChecks = mutableListOf<() -> Unit>()
+
+    private fun TextFieldWithBrowseButton.browseWithHome(descriptor: FileChooserDescriptor) {
+        val field = this
+        addBrowseFolderListener(object : TextBrowseFolderListener(descriptor, project) {
+            override fun expandPath(path: String): String = HomePaths.expand(path)
+
+            override fun chosenFileToResultingText(chosenFile: VirtualFile): String =
+                HomePaths.collapse(super.chosenFileToResultingText(chosenFile), hints = listOf(field.text))
+        })
     }
 
     /** The trimmed path in [field]: blank, or a readable file (`~` is the home); otherwise Apply fails. */
