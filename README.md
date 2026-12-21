@@ -295,7 +295,10 @@ Tick **Store configuration in an external YAML file** to move the settings out o
 the IDE project store and into a file you can commit alongside your manuscript.
 
 The file **must live inside the project directory**; the picker is rooted there and
-a path outside it is rejected when you press Apply.
+a path outside it is rejected when you press Apply. As for the lexicon and thesaurus
+paths, a path inside the home directory is stored with `~` for the home; the check
+resolves links, so `~/Projects/book/ideaEcho.yaml` is inside the project also when the
+project was opened through the place where the home really is.
 
 ```yaml
 minWordLength: 4

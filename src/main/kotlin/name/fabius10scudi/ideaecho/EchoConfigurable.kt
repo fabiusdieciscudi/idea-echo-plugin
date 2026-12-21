@@ -224,7 +224,7 @@ class EchoConfigurable(private val project: Project) : Configurable {
             )
             return null
         }
-        val path = Paths.get(raw).toAbsolutePath().normalize()
+        val path = Paths.get(HomePaths.expand(raw)).toAbsolutePath().normalize()
         if (!settings.isInsideProject(path)) {
             if (showErrors) Messages.showErrorDialog(
                 project,
@@ -282,7 +282,7 @@ class EchoConfigurable(private val project: Project) : Configurable {
             HomePaths.collapse(thesaurusPathField.text) != appSettings.thesaurusPath ||
             HomePaths.collapse(personalThesaurusPathField.text) != appSettings.personalThesaurusPath ||
             externalCheck.isSelected != settings.useExternalConfig ||
-            externalPathField.text.trim() != settings.externalConfigPath ||
+            HomePaths.collapse(externalPathField.text) != settings.externalConfigPath ||
             formData() != settings.effective()
 
     override fun apply() {
@@ -312,6 +312,7 @@ class EchoConfigurable(private val project: Project) : Configurable {
                 throw ConfigurationException(EchoBundle.message("message.cannotCreate", path))
             }
             settings.externalConfigPath = path.toString()
+            externalPathField.text = settings.externalConfigPath   // as stored, with `~` for the home
             settings.useExternalConfig = true
             settings.updateEffective(formData())   // goes to the YAML file
         } else {
@@ -344,7 +345,7 @@ class EchoConfigurable(private val project: Project) : Configurable {
         personalThesaurusPathField.text = appSettings.personalThesaurusPath
         externalCheck.isSelected = settings.useExternalConfig
         externalPathField.text = settings.externalConfigPath.ifBlank {
-            project.basePath?.let { "$it/${EchoSettings.DEFAULT_FILE_NAME}" } ?: ""
+            project.basePath?.let { HomePaths.collapse("$it/${EchoSettings.DEFAULT_FILE_NAME}") } ?: ""
         }
         fillForm(settings.effective())
         updateEnablement()

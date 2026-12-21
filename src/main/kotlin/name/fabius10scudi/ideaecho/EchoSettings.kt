@@ -59,18 +59,23 @@ class EchoSettings(private val project: Project) : PersistentStateComponent<Echo
 
     var externalConfigPath: String
         get() = state.externalConfigPath
-        set(value) { state.externalConfigPath = value.trim(); invalidateCache() }
+        // Stored with `~` for the home (see HomePaths), expanded by externalPath().
+        set(value) { state.externalConfigPath = HomePaths.collapse(value); invalidateCache() }
 
     fun invalidateCache() { cachedData = null; cachedStamp = -1 }
 
     /** Absolute path of the external file, or null when unset. */
     fun externalPath(): Path? =
-        externalConfigPath.takeIf { it.isNotBlank() }?.let { Paths.get(it) }
+        externalConfigPath.takeIf { it.isNotBlank() }?.let { Paths.get(HomePaths.expand(it)) }
 
-    /** True when [path] is inside the project directory (required for external configs). */
+    /**
+     * True when [path] is inside the project directory (required for external configs).
+     * Links are resolved too: `~` expands to the home as the system names it, while the
+     * project may have been opened through the place where the home really is.
+     */
     fun isInsideProject(path: Path): Boolean {
         val base = project.basePath?.let { Paths.get(it) } ?: return false
-        return path.toAbsolutePath().normalize().startsWith(base.toAbsolutePath().normalize())
+        return HomePaths.isInside(path, base)
     }
 
     /** Whether the external file is actually usable right now. */
@@ -204,6 +209,8 @@ class EchoSettings(private val project: Project) : PersistentStateComponent<Echo
         windowSize = windowSize.coerceIn(WINDOW_MIN, WINDOW_MAX)
         minCommonPrefix = minCommonPrefix.coerceIn(COMMON_PREFIX_MIN, COMMON_PREFIX_MAX)
         thesaurusIndex = thesaurusIndex.coerceIn(0, EchoConfig.THESAURUS_SOURCES.lastIndex)
+        // A path saved before `~` was used is converted too.
+        externalConfigPath = HomePaths.collapse(externalConfigPath)
         // A missing/empty section in the XML means "never configured": fall back to defaults.
         if (ignoredCommands.isEmpty()) ignoredCommands = EchoConfig.DEFAULT_IGNORED_COMMANDS.toMutableList()
         if (textArgument.isEmpty()) textArgument = EchoConfig.DEFAULT_TEXT_ARGUMENT.toMutableMap()

@@ -55,6 +55,17 @@ class HomePathsTest {
     }
 
     @Test
+    fun `a file under the home is inside a project opened through the real home`() {
+        val project = Files.createDirectories(realHome.resolve("Projects/book"))
+        // The configuration file need not exist yet.
+        val config = java.nio.file.Paths.get(HomePaths.expand("~/Projects/book/ideaEcho.yaml", linkedHome))
+        assertEquals(true, HomePaths.isInside(config, project))
+        assertEquals(true, HomePaths.isInside(project.resolve("ideaEcho.yaml"), linkedHome.resolve("Projects/book")))
+        assertEquals(false, HomePaths.isInside(realHome.resolve("Projects/other/ideaEcho.yaml"), project))
+        assertEquals(false, HomePaths.isInside(realHome.resolve("Projects/book-old/x.yaml"), project))
+    }
+
+    @Test
     fun `the tilde is expanded to the home`() {
         assertEquals("$linkedHome/Dati/lexicon.txt", HomePaths.expand("~/Dati/lexicon.txt", linkedHome))
         assertEquals(linkedHome.toString(), HomePaths.expand("~", linkedHome))
