@@ -56,6 +56,16 @@ class MorphLexicon private constructor(
 
         private val LATIN_9: Charset = Charset.forName("ISO-8859-15")
 
+        /**
+         * Readings of the lexicon that are dropped when it is read, by form: lemmas that the
+         * form almost never has in prose, and that would group it with unrelated words.
+         * `san` as a truncation of `sanno` is very rare, while it is the common short form
+         * of `santo` (`San Pietro`): read as `sapere`, it was an echo of `sapeva` and `sapere`.
+         */
+        private val DROPPED_READINGS: Map<String, Set<String>> = mapOf(
+            "san" to setOf("sapere"),
+        )
+
         /** Reads a lexicon file. Throws [IOException] when it cannot be read. */
         fun load(path: Path): MorphLexicon = parse(Files.readAllBytes(path))
 
@@ -87,6 +97,7 @@ class MorphLexicon private constructor(
                 val form = line.substring(0, tab1).trim().lowercase()
                 val lemma = line.substring(tab1 + 1, tab2).trim().lowercase()
                 if (form.isEmpty() || lemma.isEmpty()) continue
+                if (lemma in DROPPED_READINGS[form].orEmpty()) continue
 
                 val id = lemmaIds.getOrPut(lemma) { lemmaIds.size }
                 val known = lemmasByForm[form]

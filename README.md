@@ -94,6 +94,9 @@ holds:
    are not grouped. Accents and mobile diphthongs do not count (`può` / `potere`,
    `muore` / `morire` are grouped), and *dovere* and *sapere* are exceptions
    (`devo` / `dovere`, `seppe` / `sapere`). This check applies to this rule only.
+   A few readings of the lexicon are ignored because the form almost never has them in
+   prose: `san` is not taken as a form of *sapere* (it is the short form of *santo*, as in
+   *San Pietro*, far more often than of *sanno*).
 3. **Common beginning.** They share at least the configured number of leading letters
    (4 by default). This catches derived words: `bella` / `bellezza`, `fede` / `fedele`,
    `gentile` / `gentilissimo`.
