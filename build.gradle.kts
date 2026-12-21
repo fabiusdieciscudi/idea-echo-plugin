@@ -6,11 +6,12 @@
 import org.jetbrains.intellij.platform.gradle.TestFrameworkType
 
 plugins {
-    // Must be >= the Kotlin used to build everything we compile against: the 2026.1 platform ships metadata 2.3.0.
-    // There is no TeXiFy dependency here, so 2.3.0 is the ceiling; 2.4.0 is chosen to match the book-latex sibling.
-    // A compiler reads its own metadata version or older, never newer.
-    kotlin("jvm") version "2.4.0"
-    id("org.jetbrains.intellij.platform") version "2.17.0"
+    // Must be >= the Kotlin used to build everything we compile against: the 2026.3 platform ships Kotlin 2.4.21-RC
+    // (stdlib and metadata). A compiler reads its own metadata version or older, never newer, so 2.4.21 is the floor.
+    // Not 2.5: the stdlib at run time is the platform's (see gradle.properties), which has no 2.5 API.
+    kotlin("jvm") version "2.4.21"
+    // 2.20.x is the first line that knows the 2026.3 platform (e.g. its Code Provenance plugin in tests).
+    id("org.jetbrains.intellij.platform") version "2.20.1"
 }
 
 group = "name.fabius10scudi.ideaecho"
@@ -42,8 +43,13 @@ dependencies {
             // From 2025.3 IDEA ships as a unified distribution: there is no separate `ideaIC` artifact any more,
             // so the `intellijIdea()` helper is used for both editions. This plugin declares no ultimate-only
             // module dependency, so it still loads in Community.
-            intellijIdea("2026.1.4")
+            intellijIdea("2026.3.2")
         }
+
+        // From 2026.2 JCEF (JBCefBrowser, used by the thesaurus pane) is no longer in the core platform but in the
+        // bundled "Web Browser (JCEF)" plugin, whose id is com.intellij.modules.jcef: without this its classes are not
+        // on the compile classpath. plugin.xml declares the same dependency for run time.
+        bundledPlugin("com.intellij.modules.jcef")
 
         // Puts the platform, and the Kotlin stdlib it bundles, on the test classpath. Without it the unit tests have
         // no runtime.
@@ -53,9 +59,9 @@ dependencies {
     testImplementation("junit:junit:4.13.2")
 }
 
-// The IntelliJ Platform requires JDK 21 from 2024.2 onwards.
+// The IntelliJ Platform requires JDK 25 from 2026.2 onwards: its classes are Java 25 bytecode.
 kotlin {
-    jvmToolchain(21)
+    jvmToolchain(25)
 }
 
 intellijPlatform {
@@ -65,7 +71,7 @@ intellijPlatform {
         name = "Idea Echo"
 
         ideaVersion {
-            sinceBuild = "261"
+            sinceBuild = "263"
             // No upper bound: the plugin keeps working across IDE updates.
             untilBuild = provider { null }
         }

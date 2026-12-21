@@ -36,9 +36,9 @@ Morph-it! lexicon, by their dictionary form (`strinse` and `stringeva`).
 
 ## Requirements
 
-- IntelliJ IDEA 2026.1 or newer. The plugin declares `sinceBuild = 261` and is built
-  against IntelliJ IDEA 2026.1.4; it declares no Ultimate-only dependency.
-- A JDK 21 as the Gradle JVM, which the IntelliJ Platform requires.
+- IntelliJ IDEA 2026.3 or newer. The plugin declares `sinceBuild = 263` and is built
+  against IntelliJ IDEA 2026.3.2; it declares no Ultimate-only dependency.
+- A JDK 25 for compiling, which the IntelliJ Platform requires from 2026.2 onwards.
 - **TeXiFy IDEA** is optional but recommended. With it installed, `.tex` files use
   the `Latex` language; without it they are plain text. The plugin registers its
   annotator for **both**, so it works either way.
