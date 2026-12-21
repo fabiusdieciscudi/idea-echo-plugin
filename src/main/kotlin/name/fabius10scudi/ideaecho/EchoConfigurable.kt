@@ -66,6 +66,7 @@ class EchoConfigurable(private val project: Project) : Configurable {
 
     /** IDE-wide, stored in EchoAppSettings, never in the YAML file. */
     private val lexiconPathField = TextFieldWithBrowseButton()
+    private val wordFamiliesPathField = TextFieldWithBrowseButton()
     private val thesaurusPathField = TextFieldWithBrowseButton()
     private val personalThesaurusPathField = TextFieldWithBrowseButton()
 
@@ -128,12 +129,20 @@ class EchoConfigurable(private val project: Project) : Configurable {
             title = EchoBundle.message("settings.lexicon.chooserTitle")
         }
         lexiconPathField.browseWithHome(lexiconDescriptor)
+        // Written by the user, anywhere: no root restriction either.
+        wordFamiliesPathField.browseWithHome(
+            FileChooserDescriptorFactory.createSingleFileNoJarsDescriptor().apply {
+                title = EchoBundle.message("settings.wordFamilies.chooserTitle")
+            },
+        )
         val thesaurusDescriptor = FileChooserDescriptorFactory.createSingleFileNoJarsDescriptor().apply {
             title = EchoBundle.message("settings.thesaurus.chooserTitle")
         }
         thesaurusPathField.browseWithHome(thesaurusDescriptor)
         personalThesaurusPathField.browseWithHome(thesaurusDescriptor)
-        for (field in listOf(externalPathField, lexiconPathField, thesaurusPathField, personalThesaurusPathField)) {
+        for (field in listOf(
+            externalPathField, lexiconPathField, wordFamiliesPathField, thesaurusPathField, personalThesaurusPathField,
+        )) {
             field.redWhenMissing()
         }
 
@@ -207,6 +216,8 @@ class EchoConfigurable(private val project: Project) : Configurable {
             .addComponent(TitledSeparator(EchoBundle.message("settings.section.dictionaries")))
             .addLabeledComponent(EchoBundle.message("settings.lexicon.file"), lexiconPathField)
             .addTooltip(EchoBundle.message("settings.lexicon.comment"))
+            .addLabeledComponent(EchoBundle.message("settings.wordFamilies.file"), wordFamiliesPathField)
+            .addTooltip(EchoBundle.message("settings.wordFamilies.comment"))
             .addLabeledComponent(EchoBundle.message("settings.thesaurus.file"), thesaurusPathField)
             .addTooltip(EchoBundle.message("settings.thesaurus.comment"))
             .addLabeledComponent(EchoBundle.message("settings.personalThesaurus.file"), personalThesaurusPathField)
@@ -290,6 +301,7 @@ class EchoConfigurable(private val project: Project) : Configurable {
     override fun isModified(): Boolean =
         // As they would be stored: a path picked under the home is the same as its `~` form.
         HomePaths.collapse(lexiconPathField.text) != appSettings.lexiconPath ||
+            HomePaths.collapse(wordFamiliesPathField.text) != appSettings.wordFamiliesPath ||
             HomePaths.collapse(thesaurusPathField.text) != appSettings.thesaurusPath ||
             HomePaths.collapse(personalThesaurusPathField.text) != appSettings.personalThesaurusPath ||
             externalCheck.isSelected != settings.useExternalConfig ||
@@ -301,14 +313,17 @@ class EchoConfigurable(private val project: Project) : Configurable {
         checkWordWindows()
 
         val lexiconPath = checkedDataFile(lexiconPathField, "message.lexiconNotFound")
+        val wordFamiliesPath = checkedDataFile(wordFamiliesPathField, "message.wordFamiliesNotFound")
         val thesaurusPath = checkedDataFile(thesaurusPathField, "message.thesaurusNotFound")
         val personalThesaurusPath = checkedDataFile(personalThesaurusPathField, "message.thesaurusNotFound")
         // All are read on first use, in the background (see EchoAppSettings).
         appSettings.lexiconPath = lexiconPath
+        appSettings.wordFamiliesPath = wordFamiliesPath
         appSettings.thesaurusPath = thesaurusPath
         appSettings.personalThesaurusPath = personalThesaurusPath
         // Show them as stored, with `~` for the home.
         lexiconPathField.text = appSettings.lexiconPath
+        wordFamiliesPathField.text = appSettings.wordFamiliesPath
         thesaurusPathField.text = appSettings.thesaurusPath
         personalThesaurusPathField.text = appSettings.personalThesaurusPath
 
@@ -392,6 +407,7 @@ class EchoConfigurable(private val project: Project) : Configurable {
 
     override fun reset() {
         lexiconPathField.text = appSettings.lexiconPath
+        wordFamiliesPathField.text = appSettings.wordFamiliesPath
         thesaurusPathField.text = appSettings.thesaurusPath
         personalThesaurusPathField.text = appSettings.personalThesaurusPath
         externalCheck.isSelected = settings.useExternalConfig

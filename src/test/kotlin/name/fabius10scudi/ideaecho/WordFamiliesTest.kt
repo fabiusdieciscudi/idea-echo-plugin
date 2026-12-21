@@ -1,0 +1,142 @@
+package name.fabius10scudi.ideaecho
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.junit.runners.Parameterized
+
+/** The families file of the tests, and a small lexicon in the Morph-it! format for their forms. */
+private object FamiliesFixture {
+    val families: WordFamilies by lazy {
+        val stream = FamiliesFixture::class.java.getResourceAsStream("word-families-sample.txt")
+            ?: error("word-families-sample.txt not found in the test resources")
+        stream.use { WordFamilies.read(it) }
+    }
+
+    val lexicon: MorphLexicon by lazy {
+        val entries = """
+            sedia	sedia	NOUN-F:s
+            sedere	sedere	VER:inf+pres
+            siede	sedere	VER:ind+pres+3+s
+            seduto	sedere	VER:part+past+s+m
+            archi	arco	NOUN-M:p
+            arcate	arcata	NOUN-F:p
+            danzanti	danzare	VER:part+pres+p
+            danze	danza	NOUN-F:p
+            ragazzine	ragazzina	NOUN-F:p
+            ragazze	ragazza	NOUN-F:p
+            manca	mancare	VER:ind+pres+3+s
+            vado	andare	VER:ind+pres+1+s
+            andare	andare	VER:inf+pres
+        """.trimIndent()
+        MorphLexicon.read(entries.byteInputStream())
+    }
+
+    /** Only the families and the lexicon group words: no stemmer, no common prefix. */
+    fun params(lexicon: MorphLexicon? = this.lexicon) = AnalyzerParams(
+        minWordLength = 2,
+        windowSize = 160,
+        ignoredWords = emptySet(),
+        ignoredCommands = emptySet(),
+        textArgument = emptyMap(),
+        minCommonPrefix = 0,
+        useStemmer = false,
+        lexicon = lexicon,
+        wordFamilies = families,
+    )
+}
+
+/** Pairs that a family of the file makes echoes of each other, in a short sentence. */
+@RunWith(Parameterized::class)
+class WordFamiliesTest(private val first: String, private val second: String) {
+
+    companion object {
+        private val PAIRS = listOf(
+            "archi/arcate",          // forms of two entries, through the lexicon
+            "città/cittadino",
+            "danzanti/danze",
+            "eremo/eremita",
+            "manca/mancanza",
+            "mattino/mattinata",
+            "ragazzine/ragazze",     // the file writes them in capitals
+            "sala/saletta",
+            "saletta/salone",        // any two entries of a family
+            "sedia/seduto",
+            "sedia/siede",
+            "vado/andatura",
+        )
+
+        @JvmStatic
+        @Parameterized.Parameters(name = "{0}/{1}")
+        fun pairs(): List<Array<String>> = PAIRS.map { it.split('/').toTypedArray() }
+    }
+
+    @Test
+    fun `nearby words of one family are reported as echoes`() {
+        val text = "Prima $first e poi $second."
+        val firstOffset = text.indexOf(first)
+        val secondOffset = text.indexOf(second, firstOffset + first.length)
+        val echoes = RepetitionAnalyzer.analyze(text, FamiliesFixture.params())
+        val marked = echoes.map { it.startOffset }.toSet()
+        assertTrue(
+            "'$first' and '$second' should be echoes; echoes found: ${echoes.map { it.word }}",
+            firstOffset in marked && secondOffset in marked,
+        )
+    }
+}
+
+/** What the families do not relate, and how the file is read. */
+class WordFamiliesRulesTest {
+
+    private val families get() = FamiliesFixture.families
+    private val lexicon get() = FamiliesFixture.lexicon
+
+    @Test
+    fun `lines with fewer than two words, comments and blank lines are skipped`() {
+        // sedia, sala, mattino, danza, eremo, arco, ragazza, mancare, andare, città: 'solitario' is not one.
+        assertEquals(10, families.size)
+    }
+
+    @Test
+    fun `words of different families are not related`() {
+        assertFalse(families.related("sedia", "sala", lexicon))
+        assertFalse(families.related("saletta", "mattinata", lexicon))
+    }
+
+    @Test
+    fun `words outside the file are not related`() {
+        assertFalse(families.related("solitario", "solitudine", lexicon))
+        assertFalse(families.related("casa", "sedia", lexicon))
+    }
+
+    @Test
+    fun `forms of one entry are left to the lexicon rule`() {
+        // Both are 'andare': the family does not relate them, and the lexicon rule keeps
+        // apart forms that begin differently.
+        assertFalse(families.related("vado", "andare", lexicon))
+        assertFalse(RepetitionAnalyzer.wordsMatch("vado", "andare", FamiliesFixture.params()))
+    }
+
+    @Test
+    fun `without the lexicon only the written words count`() {
+        assertTrue(families.related("arco", "arcata", null))
+        assertFalse(families.related("archi", "arcate", null))
+        assertFalse(RepetitionAnalyzer.wordsMatch("archi", "arcate", FamiliesFixture.params(lexicon = null)))
+    }
+
+    @Test
+    fun `case, decomposed accents and apostrophes do not count`() {
+        assertTrue(families.related("RAGAZZA", "ragazzina", null))
+        assertTrue(families.related("citta\u0300", "cittadino", null))
+        val elided = WordFamilies.read("po' pochino\n".byteInputStream())
+        assertTrue(elided.related("po", "pochino", null))
+    }
+
+    @Test
+    fun `without families nothing changes`() {
+        val params = FamiliesFixture.params().copy(wordFamilies = null)
+        assertFalse(RepetitionAnalyzer.wordsMatch("sedia", "siede", params))
+    }
+}

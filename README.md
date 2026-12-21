@@ -27,6 +27,7 @@ Morph-it! lexicon, by their dictionary form (`strinse` and `stringeva`).
 - [Settings](#settings)
 - [External YAML configuration](#external-yaml-configuration)
 - [The Morph-it! lexicon](#the-morph-it-lexicon)
+- [Word families](#word-families)
 - [The local thesaurus](#the-local-thesaurus)
 - [LaTeX handling](#latex-handling)
 - [Troubleshooting](#troubleshooting)
@@ -100,6 +101,9 @@ holds:
 3. **Common beginning.** They share at least the configured number of leading letters
    (4 by default). This catches derived words: `bella` / `bellezza`, `fede` / `fedele`,
    `gentile` / `gentilissimo`.
+4. **Same family.** A file of [word families](#word-families), if configured, puts
+   them on the same line: `sedia` / `sedere`, `sala` / `saletta`. This catches words that
+   no rule on letters can relate without also relating unrelated ones.
 
 The rules are not transitive: `poco` matches `pochi` through the lexicon and `pochi`
 matches `pochissimi` through the beginning, but `poco` and `pochissimi` do not match
@@ -278,6 +282,9 @@ An invalid pattern is skipped rather than breaking the analysis.
 [The Morph-it! lexicon](#the-morph-it-lexicon)). Leave it blank to group words by stem
 and common beginning only.
 
+**Word families** is the path of your [word families](#word-families) file. Leave it
+blank when you have none.
+
 **Local thesaurus** and **Personal thesaurus** are the paths of the thesaurus files used
 by the *Local thesaurus* source of the tool window (see
 [The local thesaurus](#the-local-thesaurus)).
@@ -402,6 +409,41 @@ goes on without it.
 Morph-it! is dual-licensed under the Creative Commons Attribution-ShareAlike 2.0 License
 and the GNU Lesser General Public License. The plugin itself remains under the MIT
 License, since it neither contains nor redistributes the lexicon.
+
+## Word families
+
+Some words are echoes of each other to the ear and to no rule: `sedia` / `sedere`,
+`mattino` / `mattinata`, `sala` / `saletta`. The stem misses them, and a common beginning
+short enough to catch them also catches words that have nothing to do with each other.
+A **word families** file, written by you and set in the preferences, lists them; none is
+bundled with the plugin.
+
+It is plain UTF-8 text, one family per line, the words separated by blanks; `#` starts a
+comment, to the end of the line:
+
+```
+# sedia, siede, seduto…
+sedia sedere
+sala saletta salone
+mattino mattinata
+```
+
+- A word of the text belongs to a family when it is written there or, with the
+  [Morph-it! lexicon](#the-morph-it-lexicon) set, when one of its lemmas is: `sedere`
+  stands for `siede` and `seduto` too, so dictionary forms are enough. Without the
+  lexicon only the words as written count.
+- Two words are echoes when they belong to **two different words** of one line. The
+  forms of a single word are left to the lexicon rule, which keeps apart forms that begin
+  differently: with `andare andatura`, `vado` is an echo of `andatura`, not of `andare`.
+- Case and accents written with combining marks do not count; apostrophes are dropped.
+  A line with fewer than two words relates nothing and is skipped.
+- A word may appear on several lines; two words still need to share a line.
+- Ignored words, the minimum length and the per-word windows apply as for any other
+  echo: a family says which words sound alike, not how far apart they are heard.
+
+The file is read in the background and again whenever it changes on disk, so a family
+added while writing is used at the next analysis. Like the lexicon, its path is shared
+by all projects and is never written to the YAML file.
 
 ## The local thesaurus
 

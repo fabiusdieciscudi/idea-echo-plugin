@@ -1,0 +1,15 @@
+# Word families for the tests, in the format of the file set in the preferences.
+# One family per line; '#' starts a comment.
+
+sedia sedere          # sedia, siede, seduto…
+sala saletta salone
+mattino mattinata
+danza danzare
+eremo eremita
+arco arcata
+Ragazza RAGAZZINA     # case does not count
+mancare mancanza
+andare andatura
+
+solitario             # a single word relates nothing: skipped
+città cittadino

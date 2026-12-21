@@ -15,9 +15,9 @@ import java.util.concurrent.atomic.AtomicBoolean
 /**
  * IDE-wide preferences, shared by every project.
  *
- * Holds the locations of the Morph-it! lexicon and of the local thesauri: the one from
- * LibreOffice and a personal one, with the user's own substitutions. The files are
- * downloaded by the user and are not part of a manuscript, so they live here rather than
+ * Holds the locations of the Morph-it! lexicon, of the user's word families and of the
+ * local thesauri: the one from LibreOffice and a personal one, with the user's own
+ * substitutions. The files are downloaded or written by the user and are not part of a manuscript, so they live here rather than
  * in the per-project settings or in the external YAML file. Light service: no plugin.xml
  * registration needed.
  */
@@ -29,6 +29,7 @@ class EchoAppSettings : PersistentStateComponent<EchoAppSettings.State> {
         var lexiconPath: String = "",
         var thesaurusPath: String = "",
         var personalThesaurusPath: String = "",
+        var wordFamiliesPath: String = "",
     )
 
     private var state = State()
@@ -41,10 +42,11 @@ class EchoAppSettings : PersistentStateComponent<EchoAppSettings.State> {
             lexiconPath = HomePaths.collapse(loaded.lexiconPath),
             thesaurusPath = HomePaths.collapse(loaded.thesaurusPath),
             personalThesaurusPath = HomePaths.collapse(loaded.personalThesaurusPath),
+            wordFamiliesPath = HomePaths.collapse(loaded.wordFamiliesPath),
         )
     }
 
-    // The three paths are stored with `~` for the home (see HomePaths), and expanded when read.
+    // The paths are stored with `~` for the home (see HomePaths), and expanded when read.
 
     /** Path of the lexicon file; blank when no lexicon is used. */
     var lexiconPath: String
@@ -61,8 +63,17 @@ class EchoAppSettings : PersistentStateComponent<EchoAppSettings.State> {
         get() = state.personalThesaurusPath
         set(value) { state.personalThesaurusPath = HomePaths.collapse(value) }
 
+    /** Path of the word families file (see [WordFamilies]); blank when there is none. */
+    var wordFamiliesPath: String
+        get() = state.wordFamiliesPath
+        set(value) { state.wordFamiliesPath = HomePaths.collapse(value) }
+
     private val lexicon = BackgroundFile("lexicon", "forms") { path ->
         MorphLexicon.load(path).let { it to it.size }
+    }
+
+    private val wordFamilies = BackgroundFile("word families", "families") { path ->
+        WordFamilies.load(path).let { it to it.size }
     }
 
     private val thesaurus = BackgroundFile("thesaurus", "headwords") { path ->
@@ -75,6 +86,9 @@ class EchoAppSettings : PersistentStateComponent<EchoAppSettings.State> {
 
     /** The lexicon when it is in memory, else null (see [BackgroundFile.ifReady]). */
     fun lexiconIfReady(): MorphLexicon? = lexicon.ifReady(lexiconPath)
+
+    /** The word families when they are in memory, else null (see [BackgroundFile.ifReady]). */
+    fun wordFamiliesIfReady(): WordFamilies? = wordFamilies.ifReady(wordFamiliesPath)
 
     /** True when at least one local thesaurus file is configured. */
     fun hasLocalThesaurus(): Boolean = thesaurusPath.isNotBlank() || personalThesaurusPath.isNotBlank()

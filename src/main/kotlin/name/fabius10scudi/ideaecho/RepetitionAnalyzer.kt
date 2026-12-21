@@ -27,7 +27,8 @@ data class Echo(
  * [useStemmer] groups words with the same Snowball stem. [minCommonPrefix] is the
  * number of leading letters two words must share to be grouped even when their stems
  * differ; 0 turns the rule off. [lexicon], when present, groups forms that have a
- * lemma in common.
+ * lemma in common. [wordFamilies], when present, groups the words of a family written
+ * by the user (see [WordFamilies]).
  *
  * [wordWindowSize] overrides [windowSize] for single words: each rule is a regular
  * expression matched against the whole word, as in [ignoredWords], with its own
@@ -46,6 +47,7 @@ data class AnalyzerParams(
     val lexicon: MorphLexicon? = null,
     val useStemmer: Boolean = true,
     val wordWindowSize: List<Pair<String, Int>> = emptyList(),
+    val wordFamilies: WordFamilies? = null,
 ) {
     private val windowRules: List<Pair<Regex, Int>> =
         wordWindowSize.mapNotNull { (pattern, size) ->
@@ -267,6 +269,7 @@ object RepetitionAnalyzer {
         if (w1.startsWith('\\') || w2.startsWith('\\')) return false // commands: exact only
         if (params.useStemmer && stem(w1) == stem(w2)) return true
         if (lexiconMatch(w1, w2, params.lexicon)) return true
+        if (params.wordFamilies?.related(w1, w2, params.lexicon) == true) return true
         return params.minCommonPrefix > 0 && w1.commonPrefixWith(w2).length >= params.minCommonPrefix
     }
 

@@ -201,6 +201,7 @@ class EchoSettings(private val project: Project) : PersistentStateComponent<Echo
             minCommonPrefix = data.minCommonPrefix,
             useStemmer = data.useStemmer,
             lexicon = EchoAppSettings.getInstance().lexiconIfReady(),
+            wordFamilies = EchoAppSettings.getInstance().wordFamiliesIfReady(),
         )
     }
 
