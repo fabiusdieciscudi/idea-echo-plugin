@@ -280,7 +280,10 @@ by the *Local thesaurus* source of the tool window (see
 [The local thesaurus](#the-local-thesaurus)).
 
 Unlike everything else on this page, these paths are **shared by all projects**, and they
-are never written to the YAML file.
+are never written to the YAML file. A path inside the home directory is stored with `~`
+for the home (`~/Dictionaries/morph-it.txt`), also when the file chooser gives it with the
+links of the home resolved: the setting then keeps working if the home moves. It can be
+typed that way too.
 
 The defaults for ignored commands and ignored words live in
 `src/main/resources/messages/EchoBundle.properties`, which means they follow the

@@ -277,9 +277,10 @@ class EchoConfigurable(private val project: Project) : Configurable {
     }
 
     override fun isModified(): Boolean =
-        lexiconPathField.text.trim() != appSettings.lexiconPath ||
-            thesaurusPathField.text.trim() != appSettings.thesaurusPath ||
-            personalThesaurusPathField.text.trim() != appSettings.personalThesaurusPath ||
+        // As they would be stored: a path picked under the home is the same as its `~` form.
+        HomePaths.collapse(lexiconPathField.text) != appSettings.lexiconPath ||
+            HomePaths.collapse(thesaurusPathField.text) != appSettings.thesaurusPath ||
+            HomePaths.collapse(personalThesaurusPathField.text) != appSettings.personalThesaurusPath ||
             externalCheck.isSelected != settings.useExternalConfig ||
             externalPathField.text.trim() != settings.externalConfigPath ||
             formData() != settings.effective()
@@ -295,6 +296,10 @@ class EchoConfigurable(private val project: Project) : Configurable {
         appSettings.lexiconPath = lexiconPath
         appSettings.thesaurusPath = thesaurusPath
         appSettings.personalThesaurusPath = personalThesaurusPath
+        // Show them as stored, with `~` for the home.
+        lexiconPathField.text = appSettings.lexiconPath
+        thesaurusPathField.text = appSettings.thesaurusPath
+        personalThesaurusPathField.text = appSettings.personalThesaurusPath
 
         val wasExternal = settings.useExternalConfig
         val nowExternal = externalCheck.isSelected
@@ -321,13 +326,13 @@ class EchoConfigurable(private val project: Project) : Configurable {
         EchoSettingsNotifier.settingsChanged(project)
     }
 
-    /** The trimmed path in [field]: blank, or a readable file; otherwise Apply fails. */
+    /** The trimmed path in [field]: blank, or a readable file (`~` is the home); otherwise Apply fails. */
     private fun checkedDataFile(
         field: TextFieldWithBrowseButton,
         @PropertyKey(resourceBundle = "messages.EchoBundle") errorKey: String,
     ): String {
         val path = field.text.trim()
-        val readable = runCatching { Paths.get(path) }.getOrNull()
+        val readable = runCatching { Paths.get(HomePaths.expand(path)) }.getOrNull()
             ?.let { Files.isRegularFile(it) && Files.isReadable(it) } == true
         if (path.isNotEmpty() && !readable) throw ConfigurationException(EchoBundle.message(errorKey, path))
         return path

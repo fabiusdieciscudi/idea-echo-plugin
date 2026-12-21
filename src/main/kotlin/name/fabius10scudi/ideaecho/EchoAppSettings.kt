@@ -36,23 +36,30 @@ class EchoAppSettings : PersistentStateComponent<EchoAppSettings.State> {
     override fun getState(): State = state
 
     override fun loadState(loaded: State) {
-        state = loaded
+        // Paths saved before `~` was used are converted too.
+        state = loaded.copy(
+            lexiconPath = HomePaths.collapse(loaded.lexiconPath),
+            thesaurusPath = HomePaths.collapse(loaded.thesaurusPath),
+            personalThesaurusPath = HomePaths.collapse(loaded.personalThesaurusPath),
+        )
     }
+
+    // The three paths are stored with `~` for the home (see HomePaths), and expanded when read.
 
     /** Path of the lexicon file; blank when no lexicon is used. */
     var lexiconPath: String
         get() = state.lexiconPath
-        set(value) { state.lexiconPath = value.trim() }
+        set(value) { state.lexiconPath = HomePaths.collapse(value) }
 
     /** Path of the MyThes thesaurus file; blank when there is no local thesaurus. */
     var thesaurusPath: String
         get() = state.thesaurusPath
-        set(value) { state.thesaurusPath = value.trim() }
+        set(value) { state.thesaurusPath = HomePaths.collapse(value) }
 
     /** Path of the personal MyThes file; blank when there is none. */
     var personalThesaurusPath: String
         get() = state.personalThesaurusPath
-        set(value) { state.personalThesaurusPath = value.trim() }
+        set(value) { state.personalThesaurusPath = HomePaths.collapse(value) }
 
     private val lexicon = BackgroundFile("lexicon", "forms") { path ->
         MorphLexicon.load(path).let { it to it.size }
@@ -102,7 +109,7 @@ class EchoAppSettings : PersistentStateComponent<EchoAppSettings.State> {
 
         private fun resolve(pathText: String): Pair<Path, Long>? {
             val path = pathText.takeIf { it.isNotBlank() }
-                ?.let { runCatching { Paths.get(it) }.getOrNull() } ?: return null
+                ?.let { runCatching { Paths.get(HomePaths.expand(it)) }.getOrNull() } ?: return null
             val stamp = runCatching { Files.getLastModifiedTime(path).toMillis() }.getOrDefault(0L)
             return path to stamp
         }
